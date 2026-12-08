@@ -2,7 +2,7 @@
   "format": "prodigo-online",
   "id": "bixio-y-castiglioni",
   "name": "Bixio y Castiglioni",
-  "version": "28d35a9d-783f-4716-89a4-9b9a5c1a2d46",
+  "version": "55c189f1-e3e4-449e-a669-e415f55e1d65",
   "folders": {
     "e7d33cb2176b5715b52b25408d53533571cbc7c95143a8e08aa59614aeae0cd3": {
       "name": "bixio y castiglioni",
@@ -5060,13 +5060,16 @@
         "kind": "",
         "author": "",
         "side": "Otros",
-        "number": "",
+        "number": "195895",
         "environment": "",
         "portrait": "",
         "frame": "",
-        "direction": ""
+        "direction": "",
+        "people": [],
+        "objects": [],
+        "highlights": []
       },
-      "revision": 7,
+      "revision": 8,
       "fingerprint": "98ef282c67888198",
       "media": {
         "thumb": "media/bixio-y-castiglioni/309421c4e43f4aa3ab28211c84e2a1c93f7ae8292cd2735d8938c4f2a95c7b0b-98ef282c67888198-thumb.webp",
@@ -5074,7 +5077,7 @@
         "w": 2200,
         "h": 1596
       },
-      "updated": "2026-10-27T21:25:51.911Z",
+      "updated": "2026-12-08T20:42:45.105Z",
       "fieldReviews": {
         "color": "2026-10-26T23:27:44.288Z",
         "kind": "2026-10-26T23:37:11.256Z",
@@ -6036,7 +6039,7 @@
     "FIR-05": "Rectángulo en varios niveles - Bixio y Castiglioni. C. Pellegrini 760. Buenos Aires",
     "FIR-06": "Bixio y Castiglioni. C. Pellegrini 760. Bs. As."
   },
-  "updated": "2026-12-08T19:19:29.896Z",
+  "updated": "2026-12-08T20:42:45.361Z",
   "authors": [
     "Bixio & Castiglioni",
     "E. Masoni",
