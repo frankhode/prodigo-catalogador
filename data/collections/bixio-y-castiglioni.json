@@ -2,7 +2,7 @@
   "format": "prodigo-online",
   "id": "bixio-y-castiglioni",
   "name": "Bixio y Castiglioni",
-  "version": "027e4eed-f297-4b89-a2cd-e86115c62008",
+  "version": "28d35a9d-783f-4716-89a4-9b9a5c1a2d46",
   "folders": {
     "e7d33cb2176b5715b52b25408d53533571cbc7c95143a8e08aa59614aeae0cd3": {
       "name": "bixio y castiglioni",
@@ -2426,17 +2426,26 @@
       "status": "done",
       "record": {
         "color": "iluminado",
-        "kind": "",
-        "author": "",
-        "side": "Interior",
-        "number": "",
-        "environment": "",
+        "kind": "Retrato",
+        "author": "Bixio & Castiglioni",
+        "side": "Frente",
+        "number": "75227",
+        "environment": "Estudio",
         "notes": "A mi tía con todo cariño le dedico este retrato\nClarita\n8-12-1932",
-        "portrait": "",
-        "frame": "",
-        "direction": ""
+        "portrait": "Individual",
+        "frame": "Cuerpo entero",
+        "direction": "",
+        "date": "1932",
+        "people": [
+          "Niñas"
+        ],
+        "objects": [],
+        "highlights": [
+          "Primera comunión"
+        ],
+        "signature": "FIR-02"
       },
-      "revision": 7,
+      "revision": 8,
       "fingerprint": "62e1669d28606a15",
       "media": {
         "thumb": "media/bixio-y-castiglioni/66de794385ba9bc5e3fcb0f25764c9abb345cab9a44b79c8b56a5af65b9f319a-62e1669d28606a15-thumb.webp",
@@ -2444,7 +2453,7 @@
         "w": 2200,
         "h": 1726
       },
-      "updated": "2026-10-27T20:51:31.072Z",
+      "updated": "2026-12-08T19:19:27.706Z",
       "fieldReviews": {
         "color": "2026-10-26T23:30:29.945Z",
         "kind": "2026-10-26T23:37:11.255Z",
@@ -6027,7 +6036,7 @@
     "FIR-05": "Rectángulo en varios niveles - Bixio y Castiglioni. C. Pellegrini 760. Buenos Aires",
     "FIR-06": "Bixio y Castiglioni. C. Pellegrini 760. Bs. As."
   },
-  "updated": "2026-10-27T21:31:49.248Z",
+  "updated": "2026-12-08T19:19:29.896Z",
   "authors": [
     "Bixio & Castiglioni",
     "E. Masoni",

@@ -3,15 +3,6 @@
   "version": 1,
   "collections": [
     {
-      "id": "bixio-y-castiglioni",
-      "name": "Bixio y Castiglioni",
-      "path": "data/collections/bixio-y-castiglioni.json",
-      "version": "027e4eed-f297-4b89-a2cd-e86115c62008",
-      "updated": "2026-10-27T21:31:49.248Z",
-      "total": 176,
-      "done": 134
-    },
-    {
       "id": "bixio",
       "name": "F. Bixio y Cia.",
       "path": "data/collections/bixio.json",
@@ -28,7 +19,16 @@
       "updated": "2026-11-26T22:08:44.496Z",
       "total": 28,
       "done": 19
+    },
+    {
+      "id": "bixio-y-castiglioni",
+      "name": "Bixio y Castiglioni",
+      "path": "data/collections/bixio-y-castiglioni.json",
+      "version": "28d35a9d-783f-4716-89a4-9b9a5c1a2d46",
+      "updated": "2026-12-08T19:19:29.896Z",
+      "total": 176,
+      "done": 134
     }
   ],
-  "updated": "2026-11-26T22:08:44.496Z"
+  "updated": "2026-12-08T19:19:29.896Z"
 }
