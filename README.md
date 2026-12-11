@@ -1,55 +1,28 @@
-# Pródigo · Catalogador online
+# Pródigo · Catalogador de fotografías
 
-Catalogación de varias colecciones desde el navegador, con lectura de TIF locales, vistas WEBP y guardado directo en este repositorio. No requiere XAMPP, Python ni subir los TIF originales.
+El catalogador guarda fichas, colecciones y nuevas vistas reducidas en el mismo Supabase que Inventario. Ingresar con el usuario habitual de Pródigo; comparte la sesión del dashboard y ya no solicita un token de GitHub. El botón Cerrar sesión cierra la sesión compartida.
 
-## Abrir
+## Activación
 
-- URL de GitHub Pages, una vez habilitada: https://frankhode.github.io/prodigo-catalogador/
-- Acceso alternativo alojado en el visor existente: https://frankhode.github.io/prodigo_bixio/catalogador/
-- Visor conectado: https://frankhode.github.io/prodigo_bixio/
+1. Ejecutar completo `supabase/202612110001_photographs.sql` en el SQL Editor del proyecto del inventario. Instala el esquema e importa una copia fiel de 410 imágenes en tres colecciones, incluidos borradores, exclusiones, identificadores, vínculos, firmas, términos y revisiones. No modifica tablas del inventario.
+2. Publicar coordinadamente las ramas `codex/photos-supabase` de este repositorio, `prodigo_colecciones_fotograficas` (visor) y `prodigo-dashboard` (exposiciones y selector de imágenes).
+3. Ingresar desde el dashboard, comprobar las tres colecciones y guardar una corrección. Verificar el visor público y probar la carga de una imagen nueva. No se realizaron escrituras de prueba en producción.
 
-Para habilitar la primera URL: **Settings → Pages → Deploy from a branch → main → / (root) → Save**. Todos los datos y las vistas se guardan en `frankhode/prodigo-catalogador`, cualquiera sea el acceso utilizado.
+El instalador es transaccional y no pisa colecciones existentes al repetirse. El snapshot procede del commit `6a31821`; antes del corte hay que comprobar que no hubo nuevas catalogaciones en GitHub. Si las hubo, actualizar `data/` y regenerar con `npm run build:migration` antes de ejecutar SQL. Durante el corte, cerrar las pestañas del catalogador anterior para evitar guardados en GitHub.
 
-## Autorizar el guardado
+## Guardado y acceso
 
-Pulsar **Conectar GitHub** y usar un token de acceso limitado (fine-grained personal access token): seleccionar únicamente `prodigo-catalogador`, permiso de repositorio **Contents: Read and write**. No se necesitan permisos de administración, workflows ni acceso a los demás repositorios.
+`photo_catalog_collections` conserva el JSON completo de cada colección. El servidor exige membresía de Inventario y compara la versión antes de escribir. Una edición global se confirma completa o se rechaza completa. Ante conflicto o falta de conexión, los cambios quedan en pantalla para exportarlos mediante Respaldo JSON y recargar. `photo_catalog_history` conserva la versión anterior de cada guardado.
 
-El token permanece en memoria durante esta sesión. No se guarda en JSON, localStorage, IndexedDB ni archivos del proyecto; se envía exclusivamente a `api.github.com`. Al recargar la página hay que volver a conectar para escribir. **Desconectar GitHub** lo elimina de memoria. Nunca pegarlo en el chat ni agregarlo al repositorio.
+Los lectores públicos usan `photo_catalog_index` y `photo_catalog_read`, que entregan las imágenes completas no excluidas. Las partes no publicadas solo aportan su vínculo para conservar cadenas, sin su descripción ni URL. Las nuevas vistas reducidas se suben a `photo-catalog-media`, público por URL como las imágenes del repositorio anterior; no se suben TIFF originales. Los nombres son nuevos en cada carga y no se sobrescriben objetos.
 
-El repositorio es público. Los datos guardados, incluyendo borradores, notas y vistas, podrán ser leídos desde GitHub. El visor solo presenta fichas completas que ya tengan imágenes publicadas. Esta aplicación no ofrece datos privados ni una pantalla de login independiente de GitHub.
+Las imágenes existentes siguen usando sus URL de GitHub. Se pueden trasladar físicamente más adelante; no se necesita token para leerlas. Los JSON originales permanecen como respaldo, sin recibir guardados nuevos. El visor tolera que todavía falte la instalación de Supabase leyendo esos JSON; una vez conectado a Supabase, un error no lo devuelve a la copia antigua.
 
-## Empezar y retomar Bixio
+`assets/photo-source.js` se distribuye idéntico en el visor y en el dashboard. La URL antigua `/prodigo_colecciones_fotograficas/catalogador/` redirige al catalogador mantenido.
 
-1. Elegir la colección Bixio y conectar GitHub.
-2. Para continuar trabajo existente: **Retomar JSON de XAMPP** y elegir el respaldo (`bixio-catalogo.json`) o la exportación portátil (`bixio-visor.json`). Recupera las fichas y sus vínculos. No sube las imágenes embebidas del JSON: se preparan desde la carpeta original en el siguiente paso.
-3. **Leer carpeta de imágenes** y seleccionar la carpeta de TIF/JPG/PNG/WEBP. Lee subcarpetas. Procesa una imagen a la vez, genera una miniatura de 360 px y una vista de hasta 2200 px y las sube a GitHub. Los TIF originales no se modifican ni se publican.
-4. Las imágenes se guardan en lotes de hasta cinco. Si se interrumpe la carga, elegir nuevamente la misma carpeta: omite los archivos ya publicados cuyo tamaño y fecha no cambiaron. Las vistas auxiliares `.bixio-vistas` se omiten.
-5. Abrir una miniatura o **Continuar carga**. La carga conserva las pantallas, Enter/Espacio/Esc, zoom, firmas y términos nuevos del catalogador local.
-6. **Guardar borrador** o **Guardar y siguiente imagen** escribe un commit con el JSON de la colección y el índice. El visor consulta el índice cada 30 segundos y permite **Actualizar** manualmente. Las cachés de GitHub pueden agregar una demora; no es una conexión WebSocket instantánea.
+## Verificación
 
-El alta de firmas se guarda inmediatamente. Los cambios de una ficha se guardan al usar los botones de guardar. Las vistas ya publicadas se usan también desde otra computadora, sin volver a seleccionar TIF.
-
-## Colecciones
-
-**Nueva colección** crea un catálogo independiente con sus términos y firmas. Cada colección tiene su propio JSON. Bixio incluye el repertorio BIX-01 a BIX-13; en otras colecciones se comienza con Sin firma y Por identificar, y las nuevas variantes usan FIR-01, FIR-02, etc. Los nuevos nombres de colección generan identificadores de ruta normalizados.
-
-No se mezclan fichas entre colecciones. Los JSON de XAMPP agregan las fichas que no existan y conservan las existentes. Si un código de firma del respaldo ya tiene otro significado en el catálogo de destino, se rechaza la importación para evitar cambiar su identidad.
-
-## Datos y actualizaciones
-
-- `data/index.json`: colecciones, revisiones y cantidades.
-- `data/collections/<coleccion>.json`: fichas, firmas y términos.
-- `media/<coleccion>/`: miniaturas y vistas separadas del JSON.
-
-Cada guardado crea un único commit que actualiza los datos relacionados. Antes de escribir se verifica la revisión de la colección y se actualiza la rama sin forzar. Si otra ventana modificó la misma colección, se detiene el guardado y se conserva el contenido en pantalla. **Respaldo de cambios**, dentro del editor, incluye también la ficha en edición. **Actualizar** vuelve a cargar la versión de GitHub después de cerrar la ficha.
-
-Una colección de varios cientos de imágenes es viable, pero la primera subida puede llevar minutos y está sujeta a límites de GitHub. La carga informa el progreso y permite retomar por lotes después de un error. Las actualizaciones de fichas no vuelven a subir las imágenes. Si cambia un original, se publican vistas con un nombre nuevo, para evitar imágenes viejas en caché; las vistas antiguas quedan en el repositorio y pueden limpiarse posteriormente.
-
-El visor descarga miniaturas y abre la imagen grande al consultar una ficha. La conexión pública con el visor lee los JSON y las imágenes desde este repositorio, sin token. Solo se publican visualmente las fichas completas con vistas; los borradores y pendientes se conservan en los JSON públicos.
-
-## Validación
-
-`node tests/store.cjs` (desde la carpeta padre, donde el proyecto se llama `prodigo-catalogador`) prueba guardado atómico, protección de conflictos, colecciones independientes y el manejo del token mediante un servidor GitHub simulado. No usa credenciales ni modifica datos reales.
+`npm ci && npm test` prueba la interfaz por campos, guardados, conflictos, sesión, permisos y el instalador completo en PostgreSQL local mediante PGlite. No requiere credenciales reales. La prueba de base comprueba que el snapshot importado coincide con los JSON originales y que repetir la instalación conserva las ediciones posteriores.
 
 ## Autor, personas identificadas e identificador de la pieza
 
@@ -76,7 +49,7 @@ Durante el recorrido se muestra la imagen y únicamente el campo elegido:
 
 Se puede guardar un campo vacío como revisado si el dato no está disponible; así deja de aparecer entre los vacíos sin revisar. Para volver a recorrerlo, elegir Todas las imágenes o Con dato, según corresponda. Los nombres propios se escriben uno por línea, por lo que Enter agrega una línea en ese campo; Ctrl+Enter guarda y avanza.
 
-El guardado puntual conserva todos los demás campos, las vistas y el estado de la ficha: no convierte automáticamente un borrador en catalogado ni reabre una ficha completa. Cada operación conserva el control de revisiones y se registra en GitHub. Las marcas de revisión se almacenan en `fieldReviews`, fuera de los datos descriptivos de la imagen. El panel se genera desde las definiciones de `assets/record-fields.js`, donde pueden incorporarse futuros campos.
+El guardado puntual conserva todos los demás campos, las vistas y el estado de la ficha: no convierte automáticamente un borrador en catalogado ni reabre una ficha completa. Cada operación conserva el control de revisiones y se registra en Supabase. Las marcas de revisión se almacenan en `fieldReviews`, fuera de los datos descriptivos de la imagen. El panel se genera desde las definiciones de `assets/record-fields.js`, donde pueden incorporarse futuros campos.
 
 El visor público muestra autor, identificador y personas identificadas, y ofrece filtros por autor y por nombres cuando hay datos.
 
@@ -110,7 +83,7 @@ Los cambios se aplican al recargar; GitHub puede tardar brevemente en propagarlo
 
 **Frente** determina las tarjetas públicas y **Retrato** habilita los campos de retrato: conservar esos textos mientras se use ese comportamiento. Las partes nuevas se muestran dentro de la ficha vinculada a un frente, con su orden de visualización.
 
-Autores, firmas, colecciones y carpetas ya se construyen desde datos JSON: los autores (`authors`), firmas (`signatures`) y términos incorporados (`terms`) están en `data/collections/<coleccion>.json`. El registro de colecciones está en `data/index.json`. No editar estos archivos mientras haya una sesión con cambios sin guardar; después de una edición manual, recargar la colección antes de seguir catalogando. Los combos de estado y alcance de revisión son controles del sistema, no vocabularios documentales.
+Autores, firmas, colecciones y carpetas ya se construyen desde datos JSON: los autores (`authors`), firmas (`signatures`) y términos incorporados (`terms`) están en el documento de cada colección de `photo_catalog_collections`. La fuente vigente de las colecciones es Supabase; `data/` es el respaldo anterior a la migración. No editar esos JSON para cambiar fichas compartidas. Los combos de estado y alcance de revisión son controles del sistema, no vocabularios documentales.
 
 
 ### Color y edición global por campo
@@ -118,7 +91,7 @@ Autores, firmas, colecciones y carpetas ya se construyen desde datos JSON: los a
 
 El panel permite recorrer todos los campos de una ficha, incluida Imagen vinculada. Para una corrección masiva, elegir el campo, ajustar los filtros de carpeta/estado/búsqueda y el alcance (Vacíos sin revisar, Sin revisar, Con dato o Todas las imágenes). **Editar seleccionadas…** se ofrece para los combos de clasificación, color, autor y firma. El panel muestra una grilla de miniaturas: marcar las imágenes que deben recibir el cambio y abrir **Editar seleccionadas…**. La ventana muestra exclusivamente ese conjunto; elegir un valor y pulsar **Aplicar a N imágenes**. La selección se fija al abrir esa ventana. No hay imágenes preseleccionadas ni un límite de 50 tarjetas.
 
-El guardado global usa un único commit: modifica exclusivamente el campo elegido, marca ese campo revisado y conserva los demás datos, las vinculaciones, los medios y el estado de catalogación. Si una ficha cambió o el repositorio rechaza la escritura, no se aplica ninguna parte de la operación. Los subcampos de retrato solo incluyen imágenes clasificadas como Retrato. Los campos libres, identificadores y vínculos se revisan individualmente.
+El guardado global usa una única transacción de Supabase: modifica exclusivamente el campo elegido, marca ese campo revisado y conserva los demás datos, las vinculaciones, los medios y el estado de catalogación. Si una ficha cambió o el servidor rechaza la escritura, no se aplica ninguna parte de la operación. Los subcampos de retrato solo incluyen imágenes clasificadas como Retrato. Los campos libres, identificadores y vínculos se revisan individualmente.
 
 
 ### Selección visual para cambios globales

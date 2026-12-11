@@ -1,34 +1,40 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict'),{webcrypto}=require('crypto');
-let serial=0,head='c0',rejectRef=false,trees=new Map(),commits=new Map(),calls=[];
+let serial=0,head='v0',rejectRef=false,calls=[];
 const initial=JSON.parse(fs.readFileSync('prodigo-catalogador/data/collections/bixio.json'));
 initial.images.x={id:'x',relative:'imagen.tif',folder:'f',record:{},status:'pending',revision:0};
-const files={'data/index.json':JSON.parse(fs.readFileSync('prodigo-catalogador/data/index.json')),'data/collections/bixio.json':initial};commits.set(head,{tree:'t0',files:structuredClone(files)});trees.set('t0',structuredClone(files));
-const ctx={console,structuredClone,TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64')};
+const documents=new Map([['bixio',initial]]);
+const ctx={console,structuredClone,TextEncoder,TextDecoder,Uint8Array,crypto:webcrypto,AbortSignal,URLSearchParams,atob:s=>Buffer.from(s,'base64').toString('binary'),btoa:s=>Buffer.from(s,'binary').toString('base64')};
+let session=null;
+ctx.ProdigoSession={get:()=>session,session:async()=>session,resume:async()=>session?{user_id:'user'}:null,login:async()=>{session={access_token:'SUPABASE_SESSION',user:{id:'user'}};return {user_id:'user'}},logout:async()=>{session=null}};
 ctx.fetch=async(url,options={})=>{
- calls.push({url,options});const path=url.replace('https://api.github.com/repos/frankhode/prodigo-catalogador',''),method=options.method||'GET',body=options.body?JSON.parse(options.body):null;let data,status=200;
- if(url.startsWith('https://raw.githubusercontent.com/')){assert(!options.headers?.Authorization);data=commits.get(head).files[url.split('/main/')[1].split('?')[0]];}
- else if(path==='')data={permissions:{push:true}};
- else if(path==='/git/ref/heads/main')data={object:{sha:head}};
- else if(path.startsWith('/git/commits/')&&method==='GET')data={tree:{sha:commits.get(path.split('/').at(-1)).tree}};
- else if(path.startsWith('/contents/')){const [file,ref]=path.slice(10).split('?ref=');data={content:Buffer.from(JSON.stringify(commits.get(ref).files[file])).toString('base64')};}
- else if(path==='/git/trees'){const snapshot=structuredClone(trees.get(body.base_tree));for(const entry of body.tree)if(entry.content)snapshot[entry.path]=JSON.parse(entry.content);const sha='t'+(++serial);trees.set(sha,snapshot);data={sha};}
- else if(path==='/git/commits'){const sha='c'+(++serial);commits.set(sha,{tree:body.tree,files:structuredClone(trees.get(body.tree)),parent:body.parents[0]});data={sha};}
- else if(path==='/git/refs/heads/main'){assert.equal(body.force,false);if(rejectRef){status=422;data={message:'Race'};}else{assert.equal(commits.get(body.sha).parent,head);head=body.sha;data={};}}
- else if(path==='/git/blobs')data={sha:'blob'+(++serial)};
+ calls.push({url,options});const path=url.split('.supabase.co')[1],method=options.method||'GET',body=options.body&&typeof options.body==='string'?JSON.parse(options.body):null;let data,status=200;
+ if(url.startsWith('https://raw.githubusercontent.com/'))throw Error('Legacy JSON must not be used after migration');
+ else if(path==='/rest/v1/rpc/photo_catalog_index')data={collections:[...documents.values()].map(d=>({id:d.id,name:d.name,version:d.version}))};
+ else if(path==='/rest/v1/rpc/photo_catalog_read')data=documents.get(body.p_id);
+ else if(path?.startsWith('/rest/v1/photo_catalog_collections?')){
+  assert(options.headers.Authorization==='Bearer SUPABASE_SESSION');const q=new URLSearchParams(path.split('?')[1]);data=q.has('id')?[{document:documents.get(q.get('id').slice(3))}]:[...documents.values()].map(d=>({id:d.id,name:d.name,version:d.version}));
+ }else if(path==='/rest/v1/rpc/save_photo_catalog_collection'){
+  assert(options.headers.Authorization==='Bearer SUPABASE_SESSION');const previous=documents.get(body.p_id);
+  if(rejectRef||(previous?.version||null)!==body.p_version){status=409;data={code:'40001'};}
+  else{data={...body.p_document,version:'v'+(++serial)};documents.set(body.p_id,structuredClone(data));head=data.version;}
+ }else if(path?.startsWith('/storage/v1/object/')){assert.equal(options.headers['x-upsert'],'false');data={Key:'uploaded'};}
  else throw Error('Unexpected '+method+' '+path);
  return {ok:status===200,status,json:async()=>structuredClone(data)};
-};ctx.RecordFields=require('../assets/record-fields.js');vm.createContext(ctx);vm.runInContext(fs.readFileSync('prodigo-catalogador/assets/github-store.js','utf8')+'\nglobalThis.store=GithubStore;',ctx);const store=ctx.store;
+};
+ctx.RecordFields=require('../assets/record-fields.js');vm.createContext(ctx);
+vm.runInContext(fs.readFileSync('prodigo-catalogador/assets/photo-source.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync('prodigo-catalogador/assets/supabase-store.js','utf8')+'\nglobalThis.store=CatalogStore;',ctx);const store=ctx.store;
 (async()=>{
- await store.open('bixio');await assert.rejects(()=>store.mutate('save',{}),/Conectá/);await store.connect('TEST_TOKEN_IN_MEMORY_ONLY');
- const saved=await store.mutate('save',{id:'x',revision:0,complete:true,record:{side:'Frente',kind:'Retrato',signature:'BIX-02',people:['Niños'],objects:['Triciclo']}});assert.equal(saved.image.status,'done');assert.equal(saved.image.record.side,'Frente');assert.equal(commits.get(head).files['data/collections/bixio.json'].images.x.record.objects[0],'Triciclo');
- const backup=JSON.stringify(store.db);assert(!backup.includes('TEST_TOKEN'));assert(calls.every(c=>!c.options.body?.includes('TEST_TOKEN')));
- const oldVersion=store.db.version;rejectRef=true;await assert.rejects(()=>store.mutate('save',{id:'x',revision:1,complete:false,record:{side:'Frente'}}),/repositorio cambió/);assert.equal(store.db.version,oldVersion);assert.equal(store.db.images.x.status,'done');rejectRef=false;
- const remote=commits.get(head).files['data/index.json'];remote.collections[0].version='someone-else';await assert.rejects(()=>store.mutate('save',{id:'x',revision:1,complete:false,record:{side:'Frente'}}),/otra ventana/);remote.collections[0].version=oldVersion;
+ await store.open('bixio');await assert.rejects(()=>store.mutate('save',{}),/Ingresá/);await store.connect('franProdigo','TEST_PASSWORD');
+ const saved=await store.mutate('save',{id:'x',revision:0,complete:true,record:{side:'Frente',kind:'Retrato',signature:'BIX-02',people:['Niños'],objects:['Triciclo']}});assert.equal(saved.image.status,'done');assert.equal(saved.image.record.side,'Frente');assert.equal(documents.get('bixio').images.x.record.objects[0],'Triciclo');
+ const backup=JSON.stringify(store.db);assert(!backup.includes('SUPABASE_SESSION'));assert(calls.every(c=>!c.options.body?.includes?.('SUPABASE_SESSION')));assert(!calls.some(c=>c.url.includes('api.github.com')));
+ const oldVersion=store.db.version;rejectRef=true;await assert.rejects(()=>store.mutate('save',{id:'x',revision:1,complete:false,record:{side:'Frente'}}),/colección cambió/);assert.equal(store.db.version,oldVersion);assert.equal(store.db.images.x.status,'done');rejectRef=false;
+ const remote=documents.get('bixio');remote.version='someone-else';await assert.rejects(()=>store.mutate('save',{id:'x',revision:1,complete:false,record:{side:'Frente'}}),/colección cambió/);remote.version=oldVersion;
  await store.create('Rodin');assert.equal(store.id,'rodin');assert.equal(store.db.name,'Rodin');assert(!store.db.signatures['BIX-01']);const signature=await store.mutate('add_signature',{name:'Firma Rodin'});assert.equal(signature.code,'FIR-01');await store.mutate('add_signature',{name:'Otra firma'});assert(store.db.signatures['FIR-02']);
  await store.open('bixio');assert.equal(store.db.images.x.record.side,'Frente');
  const apply=async(field,value,extra={})=>store.mutate('patch_field',{id:'x',revision:store.db.images.x.revision,field,value,...extra});
  await apply('identifier','0000123',{identifierType:'Barcode Aleph'});assert.equal(store.db.images.x.record.identifier,'0000123');
- await apply('author','Fotógrafo A');assert.equal(store.db.authors[0],'Fotógrafo A');
+ await apply('author','Fotógrafo A');assert(store.db.authors.includes('Fotógrafo A'));
  await apply('identifiedPeople',['Ortiz, Fran','Otra persona','Ortiz, Fran']);assert.equal(store.db.images.x.record.identifiedPeople.length,2);assert.equal(store.db.images.x.status,'done');assert.equal(store.db.images.x.record.objects[0],'Triciclo');assert(store.db.images.x.fieldReviews.identifiedPeople);
  await assert.rejects(()=>apply('not-a-field','dato'),/Campo de revisión/);
  let snapshot=store.db;snapshot.images.y={id:'y',relative:'otra.tif',record:{},status:'pending',revision:0};await store.commit(snapshot);
@@ -47,10 +53,14 @@ ctx.fetch=async(url,options={})=>{
  await assert.rejects(()=>store.mutate('bulk_field',{field:'color',value:'Inválido',targets:targets()}),/listado/);
  await assert.rejects(()=>store.mutate('bulk_field',{field:'identifier',value:'duplicado',targets:targets()}),/combo/);
  await assert.rejects(()=>store.mutate('bulk_field',{field:'portrait',value:'Grupal',targets:targets()}),/corresponde/);
- rejectRef=true;await assert.rejects(()=>store.mutate('bulk_field',{field:'color',value:'byn',targets:targets()}),/repositorio cambió/);rejectRef=false;assert.equal(JSON.stringify(store.db),stable);
+ rejectRef=true;await assert.rejects(()=>store.mutate('bulk_field',{field:'color',value:'byn',targets:targets()}),/colección cambió/);rejectRef=false;assert.equal(JSON.stringify(store.db),stable);
  await store.mutate('bulk_field',{field:'color',value:'',targets:targets()});assert.equal(store.db.images.x.record.color,'');
  const y=store.db.images.y;await assert.rejects(()=>store.mutate('patch_field',{id:'x',revision:store.db.images.x.revision,field:'parent',value:'y'}),/ciclo/);
  console.log('PASS: edición global atómica, color, revisión, estados conservados y rechazo total ante conflictos, valores inválidos o campos no aplicables.');
- store.disconnect();await assert.rejects(()=>store.create('Prueba'),/Conectá/);
- console.log('PASS: lectura pública, guardado atómico, autorización en memoria, protección contra conflictos y colecciones independientes.');
+ const image=structuredClone(store.db.images.x);const prepared={base64:'YQ==',ext:'webp',width:360,height:240};
+ assert.equal((await store.imageEntries(image,prepared,prepared)).length,0);assert(store.url(image.media.src).includes('/storage/v1/object/public/photo-catalog-media/'));
+ assert.equal(store.db.images.x.media,undefined);const uploads=calls.filter(c=>c.url.includes('/storage/v1/object/'));assert.equal(uploads.length,2);assert(uploads.every(c=>c.options.headers['x-upsert']==='false'));
+ session={access_token:'other',user:{id:'another-user'}};assert.equal(store.connected,false);await assert.rejects(()=>store.commit(store.db),/Ingresá/);session={access_token:'SUPABASE_SESSION',user:{id:'user'}};
+ await store.disconnect();await assert.rejects(()=>store.create('Prueba'),/Ingresá/);
+ console.log('PASS: lectura pública, guardado atómico, sesión compartida de Supabase, protección contra conflictos y colecciones independientes.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

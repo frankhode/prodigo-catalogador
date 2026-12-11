@@ -1,0 +1,2 @@
+const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
+const root=path.join(__dirname,'..');let failed=false;for(const file of fs.readdirSync(path.join(root,'tests')).filter(x=>x.endsWith('.cjs'))){const r=spawnSync(process.execPath,[path.join(root,'tests',file)],{cwd:path.join(root,'..'),stdio:'inherit'});if(r.status!==0)failed=true;}process.exitCode=failed?1:0;
