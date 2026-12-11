@@ -1,0 +1,12 @@
+{
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "jsdom": "26.1.0"
+  },
+  "name": "prodigo-catalogador",
+  "private": true,
+  "scripts": {
+    "test": "node scripts/check.cjs",
+    "build:migration": "node scripts/build-migration.cjs"
+  }
+}

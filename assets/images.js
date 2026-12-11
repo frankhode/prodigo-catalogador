@@ -14,7 +14,7 @@ const OnlineImages=(()=>{
   }finally{canvas.width=canvas.height=1;}
  }
  async function hash(text){const bytes=new TextEncoder().encode(text),digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');}
- function show(img,id,status){const image=GithubStore.image(id);if(!image?.media){img.hidden=true;status.hidden=false;status.textContent='Vista no disponible';return;}img.hidden=false;status.hidden=true;img.src=GithubStore.url(img.id==='photo'?image.media.src:image.media.thumb);img.onerror=()=>{img.hidden=true;status.hidden=false;status.textContent='No se pudo cargar la vista. Probá recargar en unos segundos.';};}
+ function show(img,id,status){const image=CatalogStore.image(id);if(!image?.media){img.hidden=true;status.hidden=false;status.textContent='Vista no disponible';return;}img.hidden=false;status.hidden=true;img.src=CatalogStore.url(img.id==='photo'?image.media.src:image.media.thumb);img.onerror=()=>{img.hidden=true;status.hidden=false;status.textContent='No se pudo cargar la vista. Probá recargar en unos segundos.';};}
  return {prepare,hash,show};
 })();
 const BixioMedia=OnlineImages;

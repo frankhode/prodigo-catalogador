@@ -24,7 +24,7 @@ window.FieldDashboard=(()=>{
  }
  function render(){
   if(!db)return;
-  const key=GithubStore.id+'|'+selector.value;if(key!==selectionKey){selected.clear();selectionKey=key;}
+  const key=CatalogStore.id+'|'+selector.value;if(key!==selectionKey){selected.clear();selectionKey=key;}
   const selection=images(),part=$('#review-side'),partValue=part.value;
   part.replaceChildren(new Option('Todas las partes',''));for(const value of [...new Set([...RecordFields.definitions.side.options,...selection.map(i=>i.record.side).filter(Boolean)])])part.add(new Option(value,value));part.value=partValue;
   $('#dashboard-summary').textContent=`${selection.length} imágenes en los filtros actuales`;
@@ -34,7 +34,7 @@ window.FieldDashboard=(()=>{
   for(const image of list){
    const card=el('article','');card.className='review-tile';
    const label=el('label','');label.className='review-pick';const checkbox=el('input','');checkbox.type='checkbox';checkbox.setAttribute('aria-label','Seleccionar '+image.relative);label.append(checkbox);
-   if(image.media?.thumb){const thumb=new Image();thumb.src=GithubStore.url(image.media.thumb);thumb.alt=image.relative;thumb.loading='lazy';label.append(thumb);}else{const placeholder=el('span','Sin vista');placeholder.className='review-no-image';label.append(placeholder);}
+   if(image.media?.thumb){const thumb=new Image();thumb.src=CatalogStore.url(image.media.thumb);thumb.alt=image.relative;thumb.loading='lazy';label.append(thumb);}else{const placeholder=el('span','Sin vista');placeholder.className='review-no-image';label.append(placeholder);}
    label.append(el('strong',image.record.identifier||image.record.number||image.relative),el('small',image.relative+' · '+(image.record.side||'Sin parte')),el('span',RecordFields.text(image,selector.value,db)));
    checkbox.onchange=()=>{if(!busy){if(checkbox.checked)selected.add(image.id);else selected.delete(image.id);}updateSelection();};
    const preview=el('button','Revisar imagen');preview.type='button';preview.className='review-preview';preview.setAttribute('aria-label','Revisar '+image.relative);preview.title='Revisar '+image.relative;preview.onclick=()=>start(image.id);
@@ -49,7 +49,7 @@ window.FieldDashboard=(()=>{
  $('#review-side').onchange=render;
  function openBulk(){
   if(typeof guarded==='function'&&!guarded())return;if(busy)return;
-  if(!GithubStore.connected){$('#connection-error').textContent='Conectá GitHub para editar globalmente.';$('#connection').showModal();return;}
+  if(!CatalogStore.connected){$('#connection-error').textContent='Ingresá a Pródigo para editar globalmente.';$('#connection').showModal();return;}
   const field=selector.value,list=items().filter(i=>selected.has(i.id));if(!list.length||!RecordFields.bulkAllowed(field))return;
   bulk={field,targets:list.map(i=>({id:i.id,revision:i.revision||0}))};
   $('#bulk-title').textContent='Edición global · '+RecordFields.definitions[field].label;
@@ -58,7 +58,7 @@ window.FieldDashboard=(()=>{
   if(field==='signature')for(const [value,label]of Object.entries(db.signatures||{}))select.add(new Option(label,value));
   else for(const value of field==='author'?[...new Set([...(db.authors||[]),...Object.values(db.images).map(i=>i.record?.author).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es')):RecordFields.definitions[field].options)select.add(new Option(value,value));
   select.value='__choose__';$('#bulk-preview').textContent='';$('#bulk-error').textContent='';$('#bulk-apply').disabled=true;$('#bulk-list').replaceChildren();
-  for(const image of list){const row=el('div','');row.className='bulk-selected-image';if(image.media?.thumb){const thumb=new Image();thumb.src=GithubStore.url(image.media.thumb);thumb.alt='';thumb.loading='lazy';row.append(thumb);}row.append(el('span',image.relative+' · '+RecordFields.text(image,field,db)));$('#bulk-list').append(row);}
+  for(const image of list){const row=el('div','');row.className='bulk-selected-image';if(image.media?.thumb){const thumb=new Image();thumb.src=CatalogStore.url(image.media.thumb);thumb.alt='';thumb.loading='lazy';row.append(thumb);}row.append(el('span',image.relative+' · '+RecordFields.text(image,field,db)));$('#bulk-list').append(row);}
   $('#bulk-dialog').showModal();
  }
  $('#bulk-value').onchange=()=>{if(!bulk)return;const value=$('#bulk-value').value;$('#bulk-apply').disabled=value==='__choose__';$('#bulk-preview').textContent=value==='__choose__'?'':bulk.targets.length+' imágenes → '+(value===''?'Sin dato':bulk.field==='signature'?db.signatures[value]:value)+'. Se reemplaza el valor actual del campo y se marca como revisado.';$('#bulk-apply').textContent='Aplicar a '+bulk.targets.length+' imágenes';};
@@ -73,7 +73,7 @@ window.FieldDashboard=(()=>{
  };
  function start(id){
   if(typeof guarded==='function'&&!guarded())return;
-  if(!GithubStore.connected){$('#connection-error').textContent='Conectá GitHub para completar o revisar campos.';$('#connection').showModal();return;}
+  if(!CatalogStore.connected){$('#connection-error').textContent='Ingresá a Pródigo para completar o revisar campos.';$('#connection').showModal();return;}
   const candidates=items(),list=id?[candidates.find(i=>i.id===id)].filter(Boolean):selected.size?candidates.filter(i=>selected.has(i.id)):candidates;if(!list.length)return;
   session={field:selector.value,ids:list.map(i=>i.id),cursor:Math.max(0,list.findIndex(i=>i.id===id)),saved:0};openCurrent();
  }
