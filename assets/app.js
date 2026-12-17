@@ -9,7 +9,7 @@ async function load(){let v=await api('state');db=v.db;token=v.token;window.bixi
 function images(){return Object.values(db.images).filter(i=>(!$('#folder').value||i.folder===$('#folder').value)&&(!$('#status').value||i.status===$('#status').value)&&JSON.stringify([i.relative,i.record]).toLocaleLowerCase().includes($('#search').value.toLocaleLowerCase())).sort((a,b)=>a.relative.localeCompare(b.relative,undefined,{numeric:true}));}
 function render(){const selected=$('#folder').value;$('#folder').replaceChildren(new Option('Todas las carpetas',''));for(const[id,f]of Object.entries(db.folders))$('#folder').add(new Option(f.name||f.path||'Carpeta',id));$('#folder').value=selected;const list=images();$('#count').textContent=list.length+' imágenes';previewObserver.disconnect();$('#gallery').replaceChildren();for(const i of list){let b=el('button','');b.className='tile';let img=new Image();img.dataset.id=i.id;img.alt=i.relative;let state=el('span','Preparando imagen…');state.className='preview-state';b.append(img,state,el('strong',i.record.number||i.relative),el('small',({pending:'Pendiente',draft:'Borrador',done:'Catalogada'})[i.status]));b.onclick=()=>open(i);$('#gallery').append(b);previewObserver.observe(img);}window.FieldDashboard?.render();if(!list.length)$('#gallery').append(el('p',Object.keys(db.images).length?'No hay imágenes para estos filtros.':'Agregá una carpeta para empezar.'));}
 function recordForEditing(value){return structuredClone(value&&typeof value==='object'?{...value}:{});}
-function open(i,focusedField=null){if(!RecordFields.ready){$('#notice').textContent='No se cargaron las opciones. Revisá options.json y recargá la página.';return;}if(!CatalogStore.connected){$('#connection-error').textContent='Ingresá a Pródigo para editar fichas.';$('#connection').showModal();$('#account-identity').focus();return;}editingField=focusedField;active=i;record=recordForEditing(i.record);step=0;dirty=false;$('#filename').textContent=i.relative;$('#photo').removeAttribute('src');BixioMedia.show($('#photo'),i.id,$('#image-error'),true);scale=1;zoom();show();if(!$('#editor').open)$('#editor').showModal();focusFirst();}
+function open(i,focusedField=null){if(!RecordFields.ready){$('#notice').textContent='No se cargaron las opciones. Revisá options.json y recargá la página.';return;}if(!CatalogStore.connected){$('#connection-error').textContent='Ingresá a Pródigo para editar fichas.';$('#connection').showModal();$('#account-identity').focus();return;}membership=null;editingField=focusedField;active=i;record=recordForEditing(i.record);step=0;dirty=false;$('#filename').textContent=i.relative;$('#photo').removeAttribute('src');BixioMedia.show($('#photo'),i.id,$('#image-error'),true);scale=1;zoom();show();if(!$('#editor').open)$('#editor').showModal();focusFirst();}
 $('#photo').onerror=()=>{$('#photo').hidden=true;$('#image-error').textContent='No se pudo mostrar esta imagen.';$('#image-error').hidden=false;};
 function zoom(){$('#photo').style.width=scale*100+'%';$('#photo').style.height=scale===1?'100%':'auto';}
 $('#plus').onclick=()=>{scale=Math.min(5,scale+.25);zoom();};$('#minus').onclick=()=>{scale=Math.max(1,scale-.25);zoom();};$('#fit').onclick=()=>{scale=1;zoom();};
@@ -78,14 +78,69 @@ if(step===1){
 }
 if(step>=2&&step<=4){tags(['people','objects','highlights'][step-2]);if(step===2)namesField();}
 if(step===5)signatureFields();
-if(step===6){const dl=el('dl','');const labels={identifier:'Identificador único',author:'Autor / fotógrafo',identifiedPeople:'Personas identificadas',side:'Parte',number:'Número',date:'Fecha',kind:'Imagen',portrait:'Retrato',frame:'Encuadre',direction:'Orientación',environment:'Ambiente',color:'Color',displayOrder:'Orden de visualización',parent:'Imagen vinculada',people:'Personas',objects:'Objetos',highlights:'Destacados',signature:'Firma del estudio'};for(const[k,label]of Object.entries(labels)){let v=k==='signature'?((db.signatures||{})[record[k]]?(/^[A-Z]+-\d+$/.test(record[k]||'')?record[k]+' · ':'')+db.signatures[record[k]]:''):record[k];if(Array.isArray(v))v=v.join(', ');if(v){dl.append(el('dt',label),el('dd',v));}}$('#fields').append(dl);field('Notas','notes');}
+if(step===6){const dl=el('dl','');const labels={identifier:'Identificador único',author:'Autor / fotógrafo',identifiedPeople:'Personas identificadas',side:'Parte',number:'Número',date:'Fecha',kind:'Imagen',portrait:'Retrato',frame:'Encuadre',direction:'Orientación',environment:'Ambiente',color:'Color',displayOrder:'Orden de visualización',parent:'Imagen vinculada',people:'Personas',objects:'Objetos',highlights:'Destacados',signature:'Firma del estudio'};for(const[k,label]of Object.entries(labels)){let v=k==='signature'?((db.signatures||{})[record[k]]?(/^[A-Z]+-\d+$/.test(record[k]||'')?record[k]+' · ':'')+db.signatures[record[k]]:''):record[k];if(Array.isArray(v))v=v.join(', ');if(v){dl.append(el('dt',label),el('dd',v));}}$('#fields').append(dl);field('Notas','notes');$('#fields').append(photoMembership().box);}
 $('#back').textContent=step?'← Anterior':'Cancelar';$('#next').textContent=step===titles.length-1?'Guardar y siguiente imagen →':'Siguiente →';focusFirst();}
 function close(){if(busy){$('#save-error').textContent='Esperá a que termine el guardado.';return;}if(dirty&&!confirm('¿Cerrar sin guardar los cambios?'))return;$('#editor').close();}
 function back(){if(editingField){window.FieldDashboard.previous();return;}if(step){step--;show();}else close();}
 function next(){if(editingField){save(true);return;}if(step<titles.length-1){step++;show();}else save(true);}
-async function save(complete){if(busy)return;if(editingField){await window.FieldDashboard.save(complete);return;}record=recordForEditing(record);if(!record.side){step=0;show();$('#save-error').textContent='Elegí la parte del documento.';return;}busy=true;$('#next').disabled=$('#draft').disabled=true;try{let v=await api('save',{id:active.id,revision:active.revision||0,record,complete});db.images[active.id]=v.image;for(const k of Object.keys(defaults))db.terms[k]=[...new Set([...(db.terms[k]||[]),...(record[k]||[])])];dirty=false;let list=images(),idx=list.findIndex(x=>x.id===active.id);const following=idx>=0?list.slice(idx+1).concat(list.slice(0,idx)).find(x=>x.status!=='done'):list.find(x=>x.status!=='done');$('#editor').close();render();if(complete&&following)open(following);else $('#notice').textContent=complete?'Registro guardado en Supabase.':'Borrador guardado en Supabase.';}catch(e){$('#save-error').textContent=e.message;}finally{busy=false;$('#next').disabled=$('#draft').disabled=false;}}
+async function save(complete){if(busy)return;if(editingField){await window.FieldDashboard.save(complete);return;}record=recordForEditing(record);if(!record.side){step=0;show();$('#save-error').textContent='Elegí la parte del documento.';return;}busy=true;$('#next').disabled=$('#draft').disabled=true;try{if(membership)await photoMembership().save();let v=await api('save',{id:active.id,revision:active.revision||0,record,complete});db.images[active.id]=v.image;for(const k of Object.keys(defaults))db.terms[k]=[...new Set([...(db.terms[k]||[]),...(record[k]||[])])];dirty=false;let list=images(),idx=list.findIndex(x=>x.id===active.id);const following=idx>=0?list.slice(idx+1).concat(list.slice(0,idx)).find(x=>x.status!=='done'):list.find(x=>x.status!=='done');$('#editor').close();render();if(complete&&following)open(following);else $('#notice').textContent=complete?'Registro guardado en Supabase.':'Borrador guardado en Supabase.';}catch(e){$('#save-error').textContent=e.message;}finally{busy=false;$('#next').disabled=$('#draft').disabled=false;}}
 $('#fields').onsubmit=e=>e.preventDefault();$('#next').onclick=next;$('#back').onclick=back;$('#close').onclick=close;$('#draft').onclick=()=>save(false);$('#editor').addEventListener('cancel',e=>{e.preventDefault();back();});$('#editor').addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'&&e.ctrlKey){e.preventDefault();save(true);}else if(e.key==='Enter'&&!e.target.closest('button')&&e.target.tagName!=='TEXTAREA'){e.preventDefault();next();}});window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue='';}};
 for(const id of ['folder','status','search'])$('#'+id).oninput=render;
 $('#resume').onclick=()=>{let i=images().find(i=>i.status!=='done');if(i)open(i);else $('#notice').textContent='No quedan pendientes en esta selección.';};
 
 $('#editor').addEventListener('close',()=>{editingField=null;window.FieldDashboard?.release();});
+
+let membership;
+function collectionPicker(filter,changed){
+  const box=document.createElement('fieldset');
+  box.style.cssText='grid-column:1/-1;min-width:0;margin:12px 0;border:1px solid #9996;border-radius:8px;padding:12px';
+  box.textContent='Cargando colecciones…';
+  const inputs=[];
+  let item;
+  async function load(){
+    const rows=await collectionRequest('inventory_items?select=id,code&'+filter+'&limit=2');
+    if(rows.length!==1){box.textContent='Colecciones · Sin vínculo único con Inventario';return;}
+    item=rows[0];
+    const [list,links]=await Promise.all([collectionRequest('collections?select=id,name&order=name'),collectionRequest('collection_items?select=collection_id&item_id=eq.'+item.id)]);
+    box.replaceChildren();
+    const title=document.createElement('legend');
+    title.textContent='Colecciones · '+item.code;box.append(title);
+    for(const c of list){
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';input.style.cssText='width:auto;height:auto;margin:0';
+      label.style.cssText='display:inline-flex;align-items:center;gap:7px;padding:8px';
+      input.checked=input.defaultChecked=links.some(l=>l.collection_id===c.id);
+      input.onchange=changed;inputs.push(input);label.append(input,c.name);box.append(label);
+      input.value=c.id;
+    }
+  }
+  load().catch(()=>{box.textContent='No se pudieron leer las colecciones. Volvé a abrir la ficha para editarlas.';});
+  return {box,filter,async save(){
+    for(const input of inputs){
+      const value=input.checked;
+      if(input.defaultChecked===value)continue;
+      const link={item_id:item.id,collection_id:input.value};
+      if(value)await collectionRequest('collection_items?on_conflict=collection_id,item_id','POST',link);
+      else await collectionRequest('collection_items?item_id=eq.'+item.id+'&collection_id=eq.'+input.value,'DELETE');
+      input.defaultChecked=value;
+    }
+  }};
+}
+async function collectionRequest(path,method='GET',body){
+  CatalogStore.requireAuth();
+  const {base,key}=PhotoCatalogSource,session=await ProdigoSession.session();
+  CatalogStore.requireAuth();
+  if(!session)throw Error('Ingresá nuevamente a Pródigo.');
+  const response=await fetch(base+'/rest/v1/'+path,{method,cache:'no-store',headers:{apikey:key,Authorization:'Bearer '+session.access_token,'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(body)});
+  if(!response.ok)throw Error('No se pudieron guardar las colecciones. Revisá la sesión y reintentá.');
+  if(method==='GET')return response.json();
+}
+
+function photoMembership(){
+  let id=record.parent||active.id;
+  const seen=new Set([active.id]);
+  while(!seen.has(id)&&db.images[id]?.record?.parent){seen.add(id);id=db.images[id].record.parent;}
+  const filter='catalog_source->>collection_id=eq.'+encodeURIComponent(CatalogStore.id)+'&catalog_source->>source_id=eq.'+encodeURIComponent(id);
+  if(membership?.filter!==filter)membership=collectionPicker(filter,()=>{dirty=true;});
+  return membership;
+}
